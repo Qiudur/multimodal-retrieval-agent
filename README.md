@@ -25,6 +25,7 @@ Qwen2.5-VL LoRA fine-tuning experiments.
 configs/                    # path and model configuration examples
 data/metadata/              # experiment metadata and generated labels
 docs/                       # English experiment summary
+experiments/rerun_2026_12/  # cleaned and extended rerun (results pending)
 notebooks/                  # cleaned English experiment notebooks
 scripts/                    # command-line helper scripts
 src/multimodal_retrieval_agent/
@@ -100,6 +101,24 @@ fine-tuning package structure. Recommended workflow:
 All notebooks were rewritten as English public-facing experiment notebooks
 before release. API keys are represented as environment variables, and personal
 Google Drive paths were replaced by relative or placeholder paths.
+
+## 2026-12 Rerun (In Progress)
+
+A review of the original notebooks and metadata found duplicated retrieval
+images, multi-object images counted as negatives, a text-query encoding bug in
+the original (pre-release) Taiyi-CLIP notebooks, and duplicated intent
+questions.
+`experiments/rerun_2026_12/` reruns the experiments with these fixed:
+
+- deduplicated benchmark with COCO multi-label relevance
+- random reference images over 5 seeds
+- all four CLIP-family backbones
+- a RAM++ labelling branch
+- the Qwen3 / Qwen3-VL series for labelling, LoRA and intent recognition
+
+Code is ready and the evaluation helpers are unit-tested; results will be added
+when the GPU runs finish. See
+[experiments/rerun_2026_12/README.md](experiments/rerun_2026_12/README.md).
 
 ## Environment Variables
 

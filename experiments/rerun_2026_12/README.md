@@ -1,0 +1,91 @@
+# 2026-12 rerun
+
+A cleaned and extended rerun of the retrieval, labelling, LoRA and intent
+experiments.
+
+**Status:** code ready, results pending. The evaluation helpers in
+`rerun_lib.py` are covered by `tests/test_rerun_lib.py`. The notebooks have
+not been run on a GPU yet. This README will be updated with results.
+
+## Why rerun
+
+A review of the original notebooks and metadata found several problems:
+
+- **Duplicated retrieval images.** 76 COCO images were sampled under two or
+  three categories (84 extra rows). 34 of them involve a query category. Such an
+  image is a positive in one row and a negative in another, so the original
+  fine-grained scores mix contradictory labels.
+- **Multi-object images counted as negatives.** A COCO image sampled as "pizza"
+  that also contains a cup counted as a negative when searching for "cup".
+- **Text query encoding.** In the original Colab notebooks that produced the
+  recorded results, the Taiyi-CLIP query was
+  passed as the list `[prompt, with_prompt]` and encoded with
+  `tokenizer(f"{prompt}")`. The text actually encoded was
+  `"['这是一张椅子的照片', True]"` instead of the prompt itself. This affects
+  every original result that used a text query (text search, image + text
+  fusion, fine-grained retrieval). The notebooks in `notebooks/` were rewritten
+  for release and do not contain this code path.
+- **Duplicated intent questions.** Only 1,521 of the 2,000 generated questions
+  are unique, and 2 questions have conflicting gold answers.
+- **Missing records.** Code for the CLIP, Chinese-CLIP and SigLIP baselines
+  and for the K-means experiment was not kept, and the protocol used to score
+  the LoRA runs was not recorded.
+
+## What changes
+
+| Area | Original | Rerun |
+|---|---|---|
+| Retrieval set | 2,000 rows | 1,916 unique images; COCO images carry every study category from the official annotations |
+| Relevance | single label per row | **ignore** view (primary): images that contain the query category but were sampled for another one are left out. **multi** view (secondary): COCO multi-label |
+| Reference images | first *n* images, one run | random draws, 5 seeds, mean ± std |
+| K-means | K not recorded, no text fusion | K = 1 and K = *n*, with and without text fusion |
+| Backbones | only Taiyi-CLIP code kept | CLIP ViT-B/32, Chinese-CLIP ViT-B/16, Taiyi-CLIP, SigLIP (multilingual) |
+| Label sources | Qwen-VL only | Qwen3-VL-8B (base and LoRA, two prompts) and RAM++ |
+| LoRA | Qwen2.5-VL-7B, lr 1e-5 for every run | Qwen3-VL-8B, 8 one-change-at-a-time runs including lr 1e-4; selection by label-level F1 |
+| VLM inference | default resolution | same pixel limits as training; batched only if it matches one-by-one output |
+| Intent set | 2,000 questions with duplicates | 1,519 unique questions |
+| Intent models | Qwen2.5 / Qwen2.5-VL | Qwen3-1.7B/4B/8B (thinking disabled), Qwen3-VL-4B-FP8/4B/8B |
+
+Other differences from the original runs:
+
+- Intent prompts are unchanged, but the Qwen2.5 default system prompt
+  ("You are Qwen, created by Alibaba Cloud...") is no longer sent; Qwen3 has
+  no default system prompt.
+- Scores are plain cosine similarities instead of cosine x CLIP logit scale.
+  This rescales scores only; rankings and best-F1 thresholds are unaffected.
+- K-means is a small numpy implementation (k-means++ init, 10 restarts), so
+  the code has no scikit-learn dependency.
+
+Threshold selection is unchanged: the best-F1 threshold is still chosen on the
+same benchmark it is reported on, so the 1,916 images are a development set.
+An end-to-end evaluation on new, held-out questions is planned after this
+rerun.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `rerun_lib.py` | data cleaning, threshold sweep, Top-K, fusion, K-means, label-level and intent scoring (numpy only) |
+| `prompts.json` | the original Chinese labelling and intent prompts, unchanged |
+| `R0_data_cleaning.ipynb` | deduplicate and relabel the retrieval set; deduplicate the intent set (CPU) |
+| `R1_backbones_and_image_search.ipynb` | backbone comparison; image search, fusion and K-means (A100, ~30 min) |
+| `R2_ram_tagging.ipynb` | RAM++ tags (A100 or T4, ~15 min) |
+| `R3_qwen3vl_labels_and_lora.ipynb` | Qwen3-VL-8B labels and 8 LoRA runs (A100 40GB+, ~9-11 h, resumable) |
+| `R4_fine_grained_retrieval.ipynb` | fine-grained retrieval over the five label sources (A100, ~10 min) |
+| `R5_intent_recognition.ipynb` | intent recognition with 6 Qwen3 models (A100, ~3-4 h, resumable) |
+
+Run R0 to R4 in order. R5 only needs R0.
+
+## Running on Colab
+
+The notebooks read the original Chinese-language metadata and images from
+Google Drive (`MyDrive/image_dataset.json`, `MyDrive/gpt_intent.json`,
+`MyDrive/data2/`), plus the LoRA training set and the modified Qwen-VL
+fine-tuning code under `MyDrive/qwen_lora/`. The files in `data/metadata/` are
+English translations for reading and are not used here.
+
+1. Upload this folder to `MyDrive/rerun_2026_12`.
+2. Open the notebooks in Colab with an A100 runtime and run them in order.
+3. Results are written to `rerun_2026_12/results/`. Features, labels,
+   adapters and raw model outputs are cached, so re-running a notebook skips
+   finished work.
