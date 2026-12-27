@@ -30,17 +30,23 @@ A review of the original notebooks and metadata found several problems:
 - **Missing records.** Code for the CLIP, Chinese-CLIP and SigLIP baselines
   and for the K-means experiment was not kept, and the protocol used to score
   the LoRA runs was not recorded.
+- **Lost data.** The original image files, the LoRA training set and the
+  modified fine-tuning code were stored on a Google Drive that no longer has
+  them. The image list (file names) and the intent questions survived, so the
+  data is rebuilt from public sources (`D0_rebuild_data.ipynb`).
 
 ## What changes
 
 | Area | Original | Rerun |
 |---|---|---|
+| Retrieval images | 2,000 rows on a private Drive | the same file names downloaded again from COCO 2017 and ImageNet (Winter 2021 release); any ImageNet file no longer available is replaced by the next file of the synset and logged |
 | Retrieval set | 2,000 rows | 1,916 unique images; COCO images carry every study category from the official annotations |
 | Relevance | single label per row | **ignore** view (primary): images that contain the query category but were sampled for another one are left out. **multi** view (secondary): COCO multi-label |
 | Reference images | first *n* images, one run | random draws, 5 seeds, mean ± std |
 | K-means | K not recorded, no text fusion | K = 1 and K = *n*, with and without text fusion |
 | Backbones | only Taiyi-CLIP code kept | CLIP ViT-B/32, Chinese-CLIP ViT-B/16, Taiyi-CLIP, SigLIP (multilingual) |
 | Label sources | Qwen-VL only | Qwen3-VL-8B (base and LoRA, two prompts) and RAM++ |
+| LoRA training set | ~5,000 VQA items (lost) | rebuilt with the same composition and rules (see below); a new sample, not the original images |
 | LoRA | Qwen2.5-VL-7B, lr 1e-5 for every run | Qwen3-VL-8B, 8 one-change-at-a-time runs including lr 1e-4; selection by label-level F1 |
 | VLM inference | default resolution | same pixel limits as training; batched only if it matches one-by-one output |
 | Intent set | 2,000 questions with duplicates | 1,519 unique questions |
@@ -56,6 +62,23 @@ Other differences from the original runs:
 - K-means is a small numpy implementation (k-means++ init, 10 restarts), so
   the code has no scikit-learn dependency.
 
+The rebuilt LoRA training set keeps the original composition: per category,
+250 ImageNet + 250 COCO images for the 5 query categories, 100 + 100 for the 5
+hard negatives and 50 + 50 for 15 easy negatives, about 5,000 items with
+positives and negatives 1:1. Three things could not be recovered and were
+decided anew:
+
+- the 10 extra easy-negative categories (now dog, horse, banana, broccoli,
+  umbrella, clock, teddy bear, laptop, bus, traffic light);
+- the exact question and answer wording (now the `label_prompt1` question with
+  a JSON list of Chinese category names; COCO answers list every training
+  category annotated in the image);
+- the manual screening of training images (now a random sample, a 24-image
+  spot check and removal of exact duplicates of benchmark images by file hash).
+
+COCO training images follow the benchmark rule: the category's largest
+bounding box covers less than 10% of the image.
+
 Threshold selection is unchanged: the best-F1 threshold is still chosen on the
 same benchmark it is reported on, so the 1,916 images are a development set.
 An end-to-end evaluation on new, held-out questions is planned after this
@@ -67,6 +90,9 @@ rerun.
 |---|---|
 | `rerun_lib.py` | data cleaning, threshold sweep, Top-K, fusion, K-means, label-level and intent scoring (numpy only) |
 | `prompts.json` | the original Chinese labelling and intent prompts, unchanged |
+| `data/image_dataset_source.json` | the original image list (file names, categories, subsets) |
+| `data/gpt_intent_zh.json` | the original 2,000 Chinese intent questions (English translation in `data/metadata/`) |
+| `D0_rebuild_data.ipynb` | download the benchmark images again and rebuild the LoRA training set (CPU, ~1 h, needs ImageNet access) |
 | `R0_data_cleaning.ipynb` | deduplicate and relabel the retrieval set; deduplicate the intent set (CPU) |
 | `R1_backbones_and_image_search.ipynb` | backbone comparison; image search, fusion and K-means (A100, ~30 min) |
 | `R2_ram_tagging.ipynb` | RAM++ tags (A100 or T4, ~15 min) |
@@ -74,18 +100,28 @@ rerun.
 | `R4_fine_grained_retrieval.ipynb` | fine-grained retrieval over the five label sources (A100, ~10 min) |
 | `R5_intent_recognition.ipynb` | intent recognition with 6 Qwen3 models (A100, ~3-4 h, resumable) |
 
-Run R0 to R4 in order. R5 only needs R0.
+Run D0, then R0 to R4 in order. R5 only needs D0 and R0.
 
 ## Running on Colab
 
-The notebooks read the original Chinese-language metadata and images from
-Google Drive (`MyDrive/image_dataset.json`, `MyDrive/gpt_intent.json`,
-`MyDrive/data2/`), plus the LoRA training set and the modified Qwen-VL
-fine-tuning code under `MyDrive/qwen_lora/`. The files in `data/metadata/` are
-English translations for reading and are not used here.
+1. Upload this folder to `MyDrive/rerun_2026_12`. Everything the notebooks
+   read is in it; nothing else on Drive is used.
+2. Get ImageNet download access with your own account at
+   [image-net.org](https://image-net.org). D0 fetches one archive per synset
+   (25 in total). If the download is refused, download the `<wnid>.tar` files
+   it lists yourself and put them in `/content/imagenet_tars` or
+   `rerun_2026_12/data/imagenet_tars`.
+3. Run D0 on a CPU runtime, then R0-R5 on an A100 runtime.
 
-1. Upload this folder to `MyDrive/rerun_2026_12`.
-2. Open the notebooks in Colab with an A100 runtime and run them in order.
-3. Results are written to `rerun_2026_12/results/`. Features, labels,
-   adapters and raw model outputs are cached, so re-running a notebook skips
-   finished work.
+Results are written to `rerun_2026_12/results/`. Features, labels and raw
+model outputs are cached on Drive, so re-running a notebook skips finished
+work. Rebuilt images and metadata take about 1 GB of Drive space. Models,
+ImageNet archives and LoRA adapters stay on the Colab disk; R3 keeps only each
+run's training log and labels on Drive, so a disconnect does not repeat a run
+whose labels are saved.
+
+R3 clones the official [Qwen3-VL](https://github.com/QwenLM/Qwen3-VL)
+fine-tuning code and replaces its `train_qwen.py` with
+[`scripts/train_qwen_lora.py`](../../scripts/train_qwen_lora.py). If the
+latest upstream code no longer accepts that script, R3 falls back to the
+upstream version of 31 January 2026.

@@ -110,6 +110,8 @@ the original (pre-release) Taiyi-CLIP notebooks, and duplicated intent
 questions.
 `experiments/rerun_2026_12/` reruns the experiments with these fixed:
 
+- images and the LoRA training set rebuilt from COCO and ImageNet (the
+  originals were lost)
 - deduplicated benchmark with COCO multi-label relevance
 - random reference images over 5 seeds
 - all four CLIP-family backbones
