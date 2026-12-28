@@ -246,6 +246,30 @@ def label_level_prf(images, label_key, subset="all", mode="multi"):
     return res
 
 
+def vqa_label_prf(golds, preds, names=None):
+    """Label-level P/R/F1 on the VQA validation / test split.
+
+    golds: gold Chinese category names per image; preds: the model's labels per image.
+    A category counts as predicted when its Chinese name is among the labels (as in label_level_prf).
+    Reported per query category and as their mean; exact_match compares the full sets
+    restricted to `names` (default: every name that occurs in the gold labels).
+    """
+    vocab = set(names) if names else {n for g in golds for n in g}
+    res = {}
+    for c in POS:
+        tp = fp = fn = 0
+        for g, pr in zip(golds, preds):
+            gold, pred = CN[c] in g, CN[c] in (pr or [])
+            tp += pred and gold; fp += pred and not gold; fn += gold and not pred
+        p = tp / (tp + fp) if tp + fp else 0.0
+        r = tp / (tp + fn) if tp + fn else 0.0
+        res[c] = dict(precision=p, recall=r, f1=2 * p * r / (p + r) if p + r else 0.0)
+    res["mean"] = {m: float(np.mean([res[c][m] for c in POS])) for m in ("precision", "recall", "f1")}
+    res["exact_match"] = float(np.mean([set(g) & vocab == set(pr or []) & vocab for g, pr in zip(golds, preds)]))
+    res["n"] = len(golds)
+    return res
+
+
 # ---------------------------------------------------------------- 5. intent recognition
 QTYPE_MAP = {"通过文字提取需求检索图片": "文搜图", "通过图片提取需求检索图片": "图搜图",
              "文搜图": "文搜图", "图搜图": "图搜图"}

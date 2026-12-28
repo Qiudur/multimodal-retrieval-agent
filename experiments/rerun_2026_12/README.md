@@ -46,8 +46,8 @@ A review of the original notebooks and metadata found several problems:
 | K-means | K not recorded, no text fusion | K = 1 and K = *n*, with and without text fusion |
 | Backbones | only Taiyi-CLIP code kept | CLIP ViT-B/32, Chinese-CLIP ViT-B/16, Taiyi-CLIP, SigLIP (multilingual) |
 | Label sources | Qwen-VL only | Qwen3-VL-8B (base and LoRA, two prompts) and RAM++ |
-| LoRA training set | ~5,000 VQA items (lost) | rebuilt with the same composition and rules (see below); a new sample, not the original images |
-| LoRA | Qwen2.5-VL-7B, lr 1e-5 for every run | Qwen3-VL-8B, 8 one-change-at-a-time runs including lr 1e-4; selection by label-level F1 |
+| LoRA training set | ~5,000 VQA items (lost), all used for training | rebuilt with the same composition and rules (see below); a new sample, not the original images; split by image into ~4,000 train / 500 validation / 500 test |
+| LoRA | Qwen2.5-VL-7B, lr 1e-5 for every run, selection protocol not recorded | Qwen3-VL-8B, 8 one-change-at-a-time runs including lr 1e-4; picked by mean F1 over the 5 query categories on the validation split; base vs chosen LoRA scored once on the test split |
 | VLM inference | default resolution | same pixel limits as training; batched only if it matches one-by-one output |
 | Intent set | 2,000 questions with duplicates | 1,519 unique questions |
 | Intent models | Qwen2.5 / Qwen2.5-VL | Qwen3-1.7B/4B/8B (thinking disabled), Qwen3-VL-4B-FP8/4B/8B |
@@ -76,6 +76,13 @@ decided anew:
 - the manual screening of training images (now a random sample, a 24-image
   spot check and removal of exact duplicates of benchmark images by file hash).
 
+The original set was used for training in full. This rerun splits it by image,
+per category, into 80% training, 10% validation and 10% test. The validation
+split picks the LoRA configuration, so the retrieval benchmark is no longer
+used for that choice; the test split is labelled only by the base model and
+the chosen configuration. Near-duplicate images across splits are not
+checked.
+
 COCO training images follow the benchmark rule: the category's largest
 bounding box covers less than 10% of the image.
 
@@ -88,15 +95,15 @@ rerun.
 
 | File | Purpose |
 |---|---|
-| `rerun_lib.py` | data cleaning, threshold sweep, Top-K, fusion, K-means, label-level and intent scoring (numpy only) |
+| `rerun_lib.py` | data cleaning, threshold sweep, Top-K, fusion, K-means, label-level, VQA-split and intent scoring (numpy only) |
 | `prompts.json` | the original Chinese labelling and intent prompts, unchanged |
 | `data/image_dataset_source.json` | the original image list (file names, categories, subsets) |
 | `data/gpt_intent_zh.json` | the original 2,000 Chinese intent questions (English translation in `data/metadata/`) |
-| `D0_rebuild_data.ipynb` | download the benchmark images again and rebuild the LoRA training set (CPU, ~1 h, needs ImageNet access) |
+| `D0_rebuild_data.ipynb` | download the benchmark images again; rebuild the LoRA data and split it into train / validation / test (CPU, ~1 h, needs ImageNet access) |
 | `R0_data_cleaning.ipynb` | deduplicate and relabel the retrieval set; deduplicate the intent set (CPU) |
 | `R1_backbones_and_image_search.ipynb` | backbone comparison; image search, fusion and K-means (A100, ~30 min) |
 | `R2_ram_tagging.ipynb` | RAM++ tags (A100 or T4, ~15 min) |
-| `R3_qwen3vl_labels_and_lora.ipynb` | Qwen3-VL-8B labels and 8 LoRA runs (A100 40GB+, ~9-11 h, resumable) |
+| `R3_qwen3vl_labels_and_lora.ipynb` | Qwen3-VL-8B labels; 8 LoRA runs scored on the validation split; chosen run labels the benchmark and the test split (A100 40GB+, ~8-10 h, resumable) |
 | `R4_fine_grained_retrieval.ipynb` | fine-grained retrieval over the five label sources (A100, ~10 min) |
 | `R5_intent_recognition.ipynb` | intent recognition with 6 Qwen3 models (A100, ~3-4 h, resumable) |
 
@@ -118,7 +125,7 @@ model outputs are cached on Drive, so re-running a notebook skips finished
 work. Rebuilt images and metadata take about 1 GB of Drive space. Models,
 ImageNet archives and LoRA adapters stay on the Colab disk; R3 keeps only each
 run's training log and labels on Drive, so a disconnect does not repeat a run
-whose labels are saved.
+whose validation labels are saved.
 
 R3 clones the official [Qwen3-VL](https://github.com/QwenLM/Qwen3-VL)
 fine-tuning code and replaces its `train_qwen.py` with

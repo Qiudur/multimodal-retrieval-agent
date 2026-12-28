@@ -84,3 +84,13 @@ def test_intent_dedup():
     clean, conflicts = R.dedup_intent(data)
     assert conflicts == ["b"]
     assert {k: len(v) for k, v in clean.items()} == {"文搜图": 1, "图搜图": 0, "不需要图像检索": 1}
+
+
+def test_vqa_label_prf():
+    golds = [["椅子"], ["沙发"], ["杯子", "椅子"], ["狗"]]
+    preds = [["椅子"], ["椅子"], ["杯子"], ["狗", "草地"]]
+    res = R.vqa_label_prf(golds, preds)
+    assert res["chair"]["precision"] == 0.5 and res["chair"]["recall"] == 0.5
+    assert res["cup"]["f1"] == 1.0
+    assert res["exact_match"] == 0.5  # "草地" is outside the gold vocabulary and ignored
+    assert res["n"] == 4
