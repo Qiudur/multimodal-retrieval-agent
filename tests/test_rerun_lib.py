@@ -94,3 +94,24 @@ def test_vqa_label_prf():
     assert res["cup"]["f1"] == 1.0
     assert res["exact_match"] == 0.5  # "草地" is outside the gold vocabulary and ignored
     assert res["n"] == 4
+
+
+def test_intent_field_accuracy():
+    g1 = R.normalize_intent({"是否需要图像检索": 1, "问题类型": "文搜图", "检索类别": "椅子", "检索方式": ["TopK", 3]})
+    g2 = R.normalize_intent({"是否需要图像检索": 1, "问题类型": "图搜图", "检索类别": "", "检索方式": "卡阈值"})
+    g3 = R.normalize_intent({"是否需要图像检索": 0})
+    wrong_k = R.normalize_intent({"是否需要图像检索": 1, "问题类型": "文搜图", "检索类别": "椅子", "检索方式": ["TopK", 5]})
+    acc = R.intent_field_accuracy([g1, g2, g3], [wrong_k, None, g3])
+    assert acc["n"] == 3 and acc["n_retrieval"] == 2
+    assert abs(acc["needs_retrieval"] - 2 / 3) < 1e-9          # the unparseable answer counts as wrong
+    assert acc["query_type"] == 0.5 and acc["category"] == 0.5 and acc["search_mode"] == 0.0
+
+
+def test_vqa_bad_cases():
+    golds = [["椅子"], ["椅子"], ["椅子"], ["沙发"], ["碗"], ["杯子"]]
+    preds = [["沙发"], ["书架"], [], ["椅子"], ["椅子"], ["杯子"]]
+    b = R.vqa_bad_cases(golds, preds)
+    assert b["chair"]["missed"] == {"hard_negative": [0], "other_label": [1], "empty": [2]}
+    assert b["chair"]["false_alarm"] == {"hard_negative": [3], "other": [4]}
+    assert b["cup"]["missed"] == {"hard_negative": [], "other_label": [], "empty": []}
+

@@ -23,6 +23,8 @@ CATS = OrderedDict([
 POS = ["chair", "cup", "bicycle", "skateboard", "oven"]
 CN = {k: v[0] for k, v in CATS.items()}
 CN2EN = {v[0]: k for k, v in CATS.items()}
+# Each query category and the hard negative it was paired with in the benchmark
+HARD = {"chair": "couch", "cup": "bowl", "bicycle": "motorcycle", "skateboard": "snowboard", "oven": "microwave"}
 
 
 # ---------------------------------------------------------------- 1. data cleaning
@@ -270,6 +272,37 @@ def vqa_label_prf(golds, preds, names=None):
     return res
 
 
+def vqa_bad_cases(golds, preds):
+    """Sort the label errors on a VQA split into buckets, for the bad case analysis (assignment 3).
+
+    For each query category c:
+      missed (gold has c, the labels do not):
+        hard_negative  the labels name c's paired hard negative instead (chair -> couch)
+        other_label    the labels name something else
+        empty          no label at all (format failure, or nothing recognised)
+      false_alarm (the labels have c, gold does not):
+        hard_negative  the image's gold labels include c's paired hard negative
+        other          anything else
+    Returns, per category, the image indices in each bucket (indices into golds / preds).
+    Which of the four error types of the original analysis an image shows (similar object,
+    off-centre, unusual shape, occluded) needs a look at the image; the notebook shows them.
+    """
+    res = {}
+    for c in POS:
+        name, hard = CN[c], CN[HARD[c]]
+        missed = {"hard_negative": [], "other_label": [], "empty": []}
+        false_alarm = {"hard_negative": [], "other": []}
+        for i, (g, pr) in enumerate(zip(golds, preds)):
+            pr = pr or []
+            if name in g and name not in pr:
+                key = "empty" if not pr else "hard_negative" if hard in pr else "other_label"
+                missed[key].append(i)
+            elif name in pr and name not in g:
+                false_alarm["hard_negative" if hard in g else "other"].append(i)
+        res[c] = {"missed": missed, "false_alarm": false_alarm}
+    return res
+
+
 # ---------------------------------------------------------------- 5. intent recognition
 QTYPE_MAP = {"通过文字提取需求检索图片": "文搜图", "通过图片提取需求检索图片": "图搜图",
              "文搜图": "文搜图", "图搜图": "图搜图"}
@@ -379,3 +412,17 @@ def intent_prf(golds, preds):
     res["exact_match"] = float(np.mean([p == g for g, p in zip(golds, preds)]))
     res["parse_fail"] = int(sum(p is None for p in preds))
     return res
+
+
+def intent_field_accuracy(golds, preds):
+    """Accuracy of each output field (assignment 3, 1.3: retrieval decision, category, search mode).
+
+    needs_retrieval is scored on every question; query_type, category and search_mode (K included)
+    on the questions whose gold answer needs retrieval. Unparseable predictions count as wrong.
+    """
+    def acc(idx, f):
+        return float(np.mean([preds[i] is not None and preds[i][f] == golds[i][f] for i in idx])) if idx else 0.0
+    every = list(range(len(golds)))
+    ret = [i for i, g in enumerate(golds) if g is not None and g[0] == 1]
+    return {"needs_retrieval": acc(every, 0), "query_type": acc(ret, 1), "category": acc(ret, 2),
+            "search_mode": acc(ret, 3), "n": len(every), "n_retrieval": len(ret)}

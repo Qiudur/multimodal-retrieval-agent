@@ -51,7 +51,7 @@ A review of the original notebooks and metadata found several problems:
 | LoRA | Qwen2.5-VL-7B, lr 1e-5 for every run, selection protocol not recorded | Qwen3-VL-8B, 8 one-change-at-a-time runs including lr 1e-4; picked by mean F1 over the 5 query categories on the validation split; base vs chosen LoRA scored once on the test split |
 | VLM inference | default resolution | same pixel limits as training; batched only if it matches one-by-one output |
 | Intent set | 2,000 questions with duplicates | 1,519 unique questions |
-| Intent models | Qwen2.5 / Qwen2.5-VL | Qwen3-1.7B/4B/8B (thinking disabled), Qwen3-VL-4B-FP8/4B/8B |
+| Intent models | Qwen2.5 / Qwen2.5-VL | Qwen3-1.7B/4B/8B (thinking disabled), Qwen3-VL-2B/4B-FP8/4B/8B; scored per intent group and, as the assignment asks, per output field |
 
 Other differences from the original runs:
 
@@ -96,7 +96,7 @@ rerun.
 
 | File | Purpose |
 |---|---|
-| `rerun_lib.py` | data cleaning, threshold sweep, Top-K, fusion, K-means, label-level, VQA-split and intent scoring (numpy only) |
+| `rerun_lib.py` | data cleaning, threshold sweep, Top-K, fusion, K-means, label-level, VQA-split, bad-case and intent scoring (numpy only) |
 | `prompts.json` | the original Chinese labelling and intent prompts, unchanged |
 | `data/image_dataset_source.json` | the original image list (file names, categories, subsets) |
 | `data/gpt_intent_zh.json` | the original 2,000 Chinese intent questions (English translation in `data/metadata/`) |
@@ -104,9 +104,9 @@ rerun.
 | `R0_data_cleaning.ipynb` | deduplicate and relabel the retrieval set; deduplicate the intent set (CPU) |
 | `R1_backbones_and_image_search.ipynb` | backbone comparison; image search, fusion and K-means (A100, ~30 min) |
 | `R2_ram_tagging.ipynb` | RAM++ tags (A100 or T4, ~15 min) |
-| `R3_qwen3vl_labels_and_lora.ipynb` | Qwen3-VL-8B labels; 8 LoRA runs scored on the validation split; chosen run labels the benchmark and the test split (A100 40GB+, ~8-10 h, resumable) |
+| `R3_qwen3vl_labels_and_lora.ipynb` | Qwen3-VL-8B labels; 8 LoRA runs scored on the validation split; chosen run labels the benchmark and the test split; per-category scores and a bad case analysis on the test split (A100 40GB+, ~8-10 h, resumable) |
 | `R4_fine_grained_retrieval.ipynb` | fine-grained retrieval over the five label sources (A100, ~10 min) |
-| `R5_intent_recognition.ipynb` | intent recognition with 6 Qwen3 models (A100, ~3-4 h, resumable) |
+| `R5_intent_recognition.ipynb` | intent recognition with 7 Qwen3 models (A100, ~3.5-4 h, resumable) |
 
 Run D0, then R0 to R4 in order. R5 only needs D0 and R0.
 
