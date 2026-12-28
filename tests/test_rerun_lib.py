@@ -50,6 +50,14 @@ def test_fuse_normalises_each_vector_first():
     np.testing.assert_allclose(R.fuse([[1, 0], [0, 1], [0, 2]]), np.array([1, 2]) / np.sqrt(5))
 
 
+def test_fuse_image_text_gives_text_half_the_weight():
+    text = np.array([1.0, 0.0])
+    one = R.fuse_image_text([[0, 1]], text)
+    ten = R.fuse_image_text([[0, 1]] * 10, text)
+    np.testing.assert_allclose(one, np.array([1, 1]) / np.sqrt(2))
+    np.testing.assert_allclose(ten, one)          # the text weight does not shrink as references are added
+
+
 def test_kmeans_refs_returns_pool_members():
     rng = np.random.default_rng(0)
     feats = rng.normal(size=(30, 8))

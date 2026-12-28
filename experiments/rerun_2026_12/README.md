@@ -44,6 +44,7 @@ A review of the original notebooks and metadata found several problems:
 | Relevance | single label per row | **ignore** view (primary): images that contain the query category but were sampled for another one are left out. **multi** view (secondary): COCO multi-label |
 | Reference images | first *n* images, one run | random draws, 5 seeds, mean ± std |
 | K-means | K not recorded, no text fusion | K = 1 and K = *n*, with and without text fusion |
+| Image+text fusion | all *n* + 1 vectors summed, so the text weighed 1/(*n*+1) | as the assignment describes: reference images averaged, then averaged with the text (text weight 1/2) |
 | Backbones | only Taiyi-CLIP code kept | CLIP ViT-B/32, Chinese-CLIP ViT-B/16, Taiyi-CLIP, SigLIP (multilingual); as the assignment asks, the backbone (and its better prompt) with the best mean F1 on the normal subset is used for image search and the fine-grained route |
 | Fine-grained image+text query | first *n* reference images + text | the best text-fused reference setting from R1 (random or K-means, *n* images), 5 seeds |
 | Label sources | Qwen-VL only | Qwen3-VL-8B (base and LoRA, two prompts) and RAM++ |

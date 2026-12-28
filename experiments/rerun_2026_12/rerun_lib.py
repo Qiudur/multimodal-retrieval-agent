@@ -159,8 +159,19 @@ def l2n(x, axis=-1):
 
 
 def fuse(vectors):
-    """Fusion used in the original experiment: L2-normalise each vector, sum, then normalise the sum."""
+    """Average several reference-image features: L2-normalise each, sum, then normalise the sum."""
     return l2n(np.sum(l2n(np.atleast_2d(vectors)), axis=0))
+
+
+def fuse_image_text(image_vectors, text_vector):
+    """Image+text query as assignment 2 (4.4) describes: average the reference-image features,
+    then average the result with the text feature.
+
+    Both parts are unit vectors before the second average, so text and images weigh 1/2 each,
+    whatever the number of reference images. (The original experiment summed all n + 1 vectors,
+    so the text weighed only 1/(n+1).)
+    """
+    return l2n(fuse(image_vectors) + l2n(np.ravel(text_vector)))
 
 
 def max_label_scores(query, label_feats):
