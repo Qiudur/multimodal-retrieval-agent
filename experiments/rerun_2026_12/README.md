@@ -44,7 +44,8 @@ A review of the original notebooks and metadata found several problems:
 | Relevance | single label per row | **ignore** view (primary): images that contain the query category but were sampled for another one are left out. **multi** view (secondary): COCO multi-label |
 | Reference images | first *n* images, one run | random draws, 5 seeds, mean ± std |
 | K-means | K not recorded, no text fusion | K = 1 and K = *n*, with and without text fusion |
-| Backbones | only Taiyi-CLIP code kept | CLIP ViT-B/32, Chinese-CLIP ViT-B/16, Taiyi-CLIP, SigLIP (multilingual) |
+| Backbones | only Taiyi-CLIP code kept | CLIP ViT-B/32, Chinese-CLIP ViT-B/16, Taiyi-CLIP, SigLIP (multilingual); reported only, later stages stay on Taiyi-CLIP (fixed before the run) |
+| Fine-grained image+text query | first *n* reference images + text | the best text-fused reference setting from R1 (random or K-means, *n* images), 5 seeds |
 | Label sources | Qwen-VL only | Qwen3-VL-8B (base and LoRA, two prompts) and RAM++ |
 | LoRA training set | ~5,000 VQA items (lost), all used for training | rebuilt with the same composition and rules (see below); a new sample, not the original images; split by image into ~4,000 train / 500 validation / 500 test |
 | LoRA | Qwen2.5-VL-7B, lr 1e-5 for every run, selection protocol not recorded | Qwen3-VL-8B, 8 one-change-at-a-time runs including lr 1e-4; picked by mean F1 over the 5 query categories on the validation split; base vs chosen LoRA scored once on the test split |
